@@ -1,0 +1,18 @@
+# 开发文档 / 开发准则：永不上传（用户硬性约束）
+*.docx
+~$*.docx
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# 临时与系统文件
+*.tmp
+.DS_Store
+Thumbs.db

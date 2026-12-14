@@ -1,0 +1,11 @@
+{"type":"DOCHEAD","ticket":1}||{"docType":"SCH_PAGE","client":"c1","uuid":"multi-page-p2"}|
+{"type":"META","ticket":2,"id":"META"}||{"title":"Derived page 2"}|
+{"type":"CANVAS","ticket":3,"id":"CANVAS"}||{"originX":0,"originY":0,"unit":"mil"}|
+{"type":"COMPONENT","ticket":4,"id":"p2c1"}||{"x":100,"y":100}|
+{"type":"ATTR","ticket":5,"id":"p2a1"}||{"key":"Designator","value":"U99","parentId":"p2c1"}|
+{"type":"WIRE","ticket":6,"id":"p2w1"}||{"groupId":"p2g1"}|
+{"type":"LINE","ticket":7,"id":"p2l1"}||{"lineGroup":"p2w1","startX":0,"startY":0,"endX":20,"endY":0}|
+{"type":"ATTR","ticket":8,"id":"p2n1"}||{"key":"NET","value":"GND","parentId":"p2w1"}|
+{"type":"WIRE","ticket":9,"id":"p2w2"}||{"groupId":"p2g2"}|
+{"type":"LINE","ticket":10,"id":"p2l2"}||{"lineGroup":"p2w2","startX":0,"startY":20,"endX":20,"endY":20}|
+{"type":"ATTR","ticket":11,"id":"p2n2"}||{"key":"NET","value":"P2_ONLY","parentId":"p2w2"}|

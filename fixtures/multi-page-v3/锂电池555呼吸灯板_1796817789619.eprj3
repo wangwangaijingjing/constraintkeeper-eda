@@ -1,0 +1,96 @@
+{
+  "name": "锂电池555呼吸灯板_1796817789619",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-09 20:03:09",
+  "updated_at": "2026-12-09 20:03:09",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "3.7V锂电供电、Type-C充电、555呼吸灯（单页原理图）",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "32ce408d66481b77",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "8d5493b318ef32ff": {
+        "uuid": "8d5493b318ef32ff",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "018b733657660383": {
+        "uuid": "018b733657660383",
+        "name": "555_Breathing_LED",
+        "board": "8d5493b318ef32ff",
+        "source": "",
+        "version": "1796818688923",
+        "updateTime": 1796818688923
+      }
+    },
+    "sheets": {
+      "06759c678f742adf": {
+        "uuid": "06759c678f742adf",
+        "title": "P1",
+        "schematic_uuid": "018b733657660383",
+        "zIndex": 1,
+        "source": "",
+        "version": "1796818535520",
+        "updateTime": 1796818535520
+      }
+    },
+    "pcbs": {
+      "88ffbc7f32f68f32": {
+        "uuid": "88ffbc7f32f68f32",
+        "title": "PCB1",
+        "board": "8d5493b318ef32ff",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796817813629",
+        "updateTime": 1796817813629
+      }
+    },
+    "panels": {
+      "81499fdaae8beb47": {
+        "uuid": "81499fdaae8beb47",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "32ce408d66481b77",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}
