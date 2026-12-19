@@ -29,6 +29,10 @@ NetMode = Literal["strict", "flexible"]
 # 本提取器声明的模式（见模块 docstring）
 DECLARED_MODE: NetMode = "strict"
 
+# 同版格式定义：NET 是导线/总线组网络名，Name 是标签/端口名，
+# Global Net Name 是全局网络名；三者分别保留，不预先等价合并。
+NET_NAME_KEYS = ("NET", "Name", "Global Net Name", "_NETLABEL_")
+
 
 @dataclass
 class ExtractedNet:
@@ -37,6 +41,7 @@ class ExtractedNet:
     line_groups: list[str] = field(default_factory=list)
     endpoints: list[tuple[float, float]] = field(default_factory=list)
     label_only: bool = False
+    raw_names: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -70,18 +75,24 @@ def extract_nets(doc: MergedDocument, mode: NetMode = DECLARED_MODE) -> NetExtra
             pts.append((float(r.inner["startX"]), float(r.inner["startY"])))
         if "endX" in r.inner and "endY" in r.inner:
             pts.append((float(r.inner["endX"]), float(r.inner["endY"])))
-    # 3) NET 标签：一条导线挂多个 NET 视为灵活模式信号
-    net_labels: dict[str, list[str]] = {}
+    # 3) 网络名属性：NET / Name / Global Net Name / _NETLABEL_ 分别保留原文
+    net_labels: dict[str, list[tuple[str, str]]] = {}
     for r in doc.state.values():
-        if r.type != "ATTR" or not r.inner or r.inner.get("key") != "NET":
+        if r.type != "ATTR" or not r.inner or r.inner.get("key") not in NET_NAME_KEYS:
             continue
         parent = r.inner.get("parentId")
         value = r.inner.get("value")
         if not parent or value is None:
             continue
-        net_labels.setdefault(str(parent), []).append(str(value))
+        net_labels.setdefault(str(parent), []).append(
+            (str(r.inner.get("key")), str(value))
+        )
 
-    multi = {wid: vals for wid, vals in net_labels.items() if len(vals) > 1}
+    distinct = {
+        wid: sorted({value for _, value in entries})
+        for wid, entries in net_labels.items()
+    }
+    multi = {wid: vals for wid, vals in distinct.items() if len(vals) > 1}
     if multi and mode == "strict":
         # 严谨模式下不应出现一线多名；这与“无线段承载”是两种不同异常。
         result.multi_net_wires.extend(sorted(multi))
@@ -89,14 +100,17 @@ def extract_nets(doc: MergedDocument, mode: NetMode = DECLARED_MODE) -> NetExtra
     # 4) 按网络名归并（字段是否等同“全局网络名”待核验）
     by_name: dict[str, ExtractedNet] = {}
     for wid in sorted(wire_ids):
-        vals = net_labels.get(wid, [])
-        if not vals:
+        entries = net_labels.get(wid, [])
+        raw_names = distinct.get(wid, [])
+        if not raw_names:
             continue
-        # 严谨模式取单一网络名；灵活模式取全部（短路关系）
-        names = vals[:1] if mode == "strict" else vals
+        # 严谨模式以 NET 为组级名；其余原文进入 raw_names 供电气签名取证。
+        primary = next((v for k, v in entries if k == "NET"), raw_names[0])
+        names = [primary] if mode == "strict" else raw_names
         for name in names:
             key = normalize_net_name(name)
             net = by_name.setdefault(key, ExtractedNet(name=name))
+            net.raw_names = sorted(set(net.raw_names) | set(raw_names))
             net.wire_ids.append(wid)
             if wid in line_groups:
                 net.line_groups.append(wid)

@@ -73,6 +73,24 @@ def test_label_only_detection():
     assert result.label_only_wires == ["w1"]
 
 
+def test_raw_names_keep_net_name_keys_separate():
+    """同版格式定义：NET/Name/Global Net Name 是不同字段，原文都进 raw_names。"""
+    text = (
+        '{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","client":"c1","uuid":"u1"}|\n'
+        '{"type":"WIRE","id":"w1","ticket":2}||{"groupId":"g1"}|\n'
+        '{"type":"LINE","id":"l1","ticket":3}||'
+        '{"lineGroup":"w1","startX":0,"startY":0,"endX":10,"endY":0}|\n'
+        '{"type":"ATTR","id":"a1","ticket":4}||'
+        '{"key":"NET","value":"SIG","parentId":"w1"}|\n'
+        '{"type":"ATTR","id":"a2","ticket":5}||'
+        '{"key":"Global Net Name","value":"SIG_GLOBAL","parentId":"w1"}|\n'
+    )
+    docs = merge_documents(parse_text(text, strict=True))
+    result = extract_nets(docs[0])
+    assert result.nets[0].name == "SIG"
+    assert result.nets[0].raw_names == ["SIG", "SIG_GLOBAL"]
+
+
 def test_multi_page_fixture_cross_page_same_name_merge():
     """派生多页样本：同名网络跨页归并为一条逻辑网络。
 

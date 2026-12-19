@@ -18,6 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from ckeeper.cli import main  # noqa: E402
+from ckeeper.snapshot import (  # noqa: E402
+    build_state,
+    rebaseline_snapshot,
+    record_constraint,
+    write_snapshot_bundle,
+)
 from ckeeper.parser import (  # noqa: E402
     Document,
     MergeValidationError,
@@ -32,6 +38,7 @@ from ckeeper.util import normalize_id  # noqa: E402
 
 FIXTURE = ROOT / "fixtures" / "local-v3"
 GOLDEN = ROOT / "tests" / "golden" / "local-v3.sha256"
+GEOMETRY_GOLDEN = ROOT / "tests" / "golden" / "local-v3.geometry.sha256"
 
 
 # ---------- 行解析 ----------
@@ -75,6 +82,12 @@ def test_parse_line_singleton_empty_is_not_delete_atom():
     rec = parse_line('{"type":"META","ticket":5}||', 1)
     assert rec.has_empty_inner
     assert not rec.is_delete_atom
+
+
+def test_parse_line_json_string_payload_is_not_deletion():
+    """`||""|` 是字符串载荷，不是空内层墓碑（同版校验器报 DATA_NOT_OBJECT）。"""
+    with pytest.raises(ParseError, match="inner is not an object"):
+        parse_line('{"type":"INSTANCE_ATTR","id":"a1","ticket":5}||""|\n', 1)
 
 
 def test_parse_line_missing_separator_raises():
@@ -265,6 +278,67 @@ def _base_doc(uuid: str = "u1") -> str:
     )
 
 
+def _wire_doc(end_x: int = 10) -> str:
+    return _base_doc() + (
+        '{"type":"COMPONENT","id":"c1","ticket":1}||{"x":1}|\n'
+        '{"type":"ATTR","id":"a1","ticket":2}||'
+        '{"key":"Designator","value":"U1","parentId":"c1"}|\n'
+        '{"type":"WIRE","id":"w1","ticket":3}||{"groupId":"g1"}|\n'
+        '{"type":"LINE","id":"l1","ticket":4}||'
+        '{"lineGroup":"w1","startX":0,"startY":0,"endX":'
+        + str(end_x) + ',"endY":0}|\n'
+        '{"type":"ATTR","id":"a2","ticket":5}||'
+        '{"key":"NET","value":"SIG","parentId":"w1"}|\n'
+    )
+
+
+def test_signature_layers_separate_electrical_and_geometry(tmp_path):
+    base = _snapshot_from_text(tmp_path / "base", _wire_doc(10))
+    shifted = _snapshot_from_text(tmp_path / "shifted", _wire_doc(11))
+    assert base["electrical_signature"] == shifted["electrical_signature"]
+    assert base["geometry_signature"] != shifted["geometry_signature"]
+    assert base["signature_policy"] == {
+        "default": "electrical",
+        "geometry": "debug_only",
+    }
+
+
+def test_snapshot_reports_component_field_coverage():
+    state = build_state(FIXTURE)
+    coverage = state["field_coverage"]
+    assert coverage["total"] == 29
+    assert coverage["counts"] == {
+        "part": 3,
+        "footprint": 0,
+        "lcsc": 0,
+        "value": 0,
+    }
+    assert coverage["w3_first_task"] == "component_cross_document_links"
+
+
+def test_ledger_records_constraints_by_locked_round_and_rebaseline(
+    tmp_path, capsys
+):
+    base = tmp_path / "base"
+    project = base / "project"
+    project.mkdir(parents=True)
+    (project / "P1.esch2").write_text(_wire_doc(), encoding="utf-8")
+    snapshot, out, baseline, ledger = write_snapshot_bundle(
+        project, base / "run1" / "snapshot.json", round=1
+    )
+    # 同 round 覆盖须告警
+    write_snapshot_bundle(base / "project", out, round=1)
+    assert "already exists" in capsys.readouterr().err
+
+    record_constraint(ledger, "fp_lock", 2, {"type": "footprint_lock"})
+    payload = json.loads(ledger.read_text(encoding="utf-8"))
+    assert payload["constraints"]["fp_lock"]["locked_round"] == 2
+
+    rebaseline_snapshot(out, baseline, ledger, reason="test")
+    payload = json.loads(ledger.read_text(encoding="utf-8"))
+    assert payload["rebaselines"][-1]["round"] == 1
+
+
 def test_t9_delete_doc_removes_components_and_nets(tmp_path):
     rows = (
         '{"type":"COMPONENT","id":"c1","ticket":1}||{"x":1}|\n'
@@ -328,7 +402,9 @@ def test_t11_invalid_canvas_unit_dropped(tmp_path):
 def test_real_fixture_reproducible_cross_process(tmp_path):
     """跨进程两次快照，签名须一致并与落盘 golden 比对。"""
     golden = GOLDEN.read_text(encoding="utf-8").strip()
+    geometry_golden = GEOMETRY_GOLDEN.read_text(encoding="utf-8").strip()
     signatures: list[str] = []
+    geometry_signatures: list[str] = []
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "src")
     for index in range(2):
@@ -348,8 +424,11 @@ def test_real_fixture_reproducible_cross_process(tmp_path):
             check=False,
         )
         assert result.returncode == 0, result.stderr
-        signatures.append(json.loads(out.read_text(encoding="utf-8"))["state_signature"])
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        signatures.append(payload["state_signature"])
+        geometry_signatures.append(payload["geometry_signature"])
     assert signatures[0] == signatures[1] == golden
+    assert geometry_signatures[0] == geometry_signatures[1] == geometry_golden
 
 
 def test_real_fixture_dochead_tolerance():

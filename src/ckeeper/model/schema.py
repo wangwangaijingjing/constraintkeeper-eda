@@ -59,30 +59,35 @@ def _attr_map(doc: MergedDocument) -> dict[str, dict[str, str]]:
     return result
 
 
+def build_model_from_docs(root: str, docs: list[MergedDocument]) -> ProjectModel:
+    """从已归并文档构建最小领域模型，供单次遍历复用。"""
+    model = ProjectModel(source=str(root), doc_count=len(docs))
+    for doc in docs:
+        if doc.doc_type != "SCH_PAGE" or doc.doc_deleted:
+            continue
+        attrs = _attr_map(doc)
+        for rec in doc.state.values():
+            if rec.type != "COMPONENT" or rec.inner is None:
+                continue
+            cid = str(rec.id or "")
+            a = attrs.get(cid, {})
+            designator = a.get("Designator") or "?"
+            model.components.append(
+                Component(
+                    designator=designator,
+                    part=a.get("DeviceName") or a.get("Name"),
+                    footprint=a.get("FootprintName"),
+                    lcsc=a.get("LCSC"),
+                    value=a.get("Value"),
+                )
+            )
+    return model
+
+
 def build_model(root: str) -> ProjectModel:
     """从工程目录构建最小领域模型（只读）。"""
     reader = ProjectReader(root)
-    model = ProjectModel(source=str(reader.root))
+    docs: list[MergedDocument] = []
     for path in reader.source_files():
-        docs = merge_source_file(path)
-        model.doc_count += len(docs)
-        for doc in docs:
-            if doc.doc_type != "SCH_PAGE":
-                continue
-            attrs = _attr_map(doc)
-            for rec in doc.state.values():
-                if rec.type != "COMPONENT" or rec.inner is None:
-                    continue
-                cid = str(rec.id or "")
-                a = attrs.get(cid, {})
-                designator = a.get("Designator") or "?"
-                model.components.append(
-                    Component(
-                        designator=designator,
-                        part=a.get("DeviceName") or a.get("Name"),
-                        footprint=a.get("FootprintName"),
-                        lcsc=a.get("LCSC"),
-                        value=a.get("Value"),
-                    )
-                )
-    return model
+        docs.extend(merge_source_file(path))
+    return build_model_from_docs(str(reader.root), docs)

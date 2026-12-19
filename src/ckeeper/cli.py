@@ -18,14 +18,14 @@ if __package__ in (None, ""):  # 直接运行本文件时
     from ckeeper.parser.lineparse import ParseError, parse_text
     from ckeeper.parser.merge import MergeValidationError, merge_source_file
     from ckeeper.parser.nets import DECLARED_MODE
-    from ckeeper.snapshot import collect_nets, write_snapshot_bundle
+    from ckeeper.snapshot import collect_nets, rebaseline_snapshot, write_snapshot_bundle
 else:  # python -m ckeeper / 作为包导入
     from .adapter.project import ProjectReader
     from .model.schema import build_model
     from .parser.lineparse import ParseError, parse_text
     from .parser.merge import MergeValidationError, merge_source_file
     from .parser.nets import DECLARED_MODE
-    from .snapshot import collect_nets, write_snapshot_bundle
+    from .snapshot import collect_nets, rebaseline_snapshot, write_snapshot_bundle
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -90,6 +90,8 @@ def cmd_nets(args: argparse.Namespace) -> int:
         {
             "sources": net["sources"],
             "name": net["name"],
+            "normalized": net["normalized"],
+            "raw_names": net["raw_names"],
             "wires": net["wires"],
             "segments": net["segments"],
             "label_only": net["label_only"],
@@ -123,11 +125,39 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
         "round": snapshot["round"],
         "rev": snapshot["rev"],
         "state_signature": snapshot["state_signature"],
+        "electrical_signature": snapshot["electrical_signature"],
+        "geometry_signature": snapshot["geometry_signature"],
+        "signature_policy": snapshot["signature_policy"],
+        "field_coverage": snapshot["field_coverage"],
         "snapshot": str(out),
         "baseline": str(baseline),
         "ledger": str(ledger),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_rebaseline(args: argparse.Namespace) -> int:
+    """显式把指定快照提升为基线，并记入台账。"""
+    baseline = rebaseline_snapshot(
+        args.snapshot,
+        args.baseline,
+        args.ledger,
+        reason=args.reason,
+    )
+    print(
+        json.dumps(
+            {
+                "round": baseline["round"],
+                "state_signature": baseline["state_signature"],
+                "snapshot": baseline["snapshot"],
+                "baseline": str(Path(args.baseline)),
+                "ledger": str(Path(args.ledger)),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
     return 0
 
 
@@ -157,6 +187,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--baseline", help="baseline.json 路径，缺省与 --out 同目录")
     s.add_argument("--ledger", help="ledger.json 路径，缺省与 --out 同目录")
     s.set_defaults(func=cmd_snapshot)
+
+    r = sub.add_parser("rebaseline", help="显式把指定快照提升为基线")
+    r.add_argument("snapshot", help="已有 snapshot.json 路径")
+    r.add_argument("--baseline", required=True, help="要写入的 baseline.json 路径")
+    r.add_argument("--ledger", required=True, help="台账 ledger.json 路径")
+    r.add_argument("--reason", help="rebaseline 原因，记入台账")
+    r.set_defaults(func=cmd_rebaseline)
     return p
 
 

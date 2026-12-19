@@ -39,7 +39,7 @@ W1 现状：已从真实工程提取 29 个位号（28 个有效 + 1 个 `?`）�
 
 | 字段 | 来源 | 说明 |
 |---|---|---|
-| name | ATTR(key=NET, parentId=WIRE.id) 的 value | 网络名；是否等于“全局网络名”待核验，见 `docs/pending-verification.md` 第 2 条 |
+| name | ATTR(key=NET, parentId=WIRE.id) 的 value | 导线/总线组网络名；`Name` / `Global Net Name` 是不同字段，见 `docs/rules.md` 第 9 节 |
 | wire_ids | WIRE.id 集合 | 导线分组 |
 | line_groups | LINE.lineGroup == WIRE.id | 物理线段（端点坐标） |
 | label_only | 仅标签承载、无 LINE 端点 | 待判定 |
@@ -48,6 +48,6 @@ W1 现状：已从真实工程提取 29 个位号（28 个有效 + 1 个 `?`）�
 
 ## 归一化
 
-- id：细则待核验。当前实现最小处理为去首尾空白、保留大小写、不做十六进制改写；这不是冻结规则，见 `docs/pending-verification.md` 第 1 条。
+- id：已冻结为去首尾空白、保留大小写、不改写十六进制、不按长度硬校验；分类按原文，见 `docs/rules.md` 第 8 节。
 - 网络名：去首尾空格、统一小写、`-`/空白 → `_`。
 - 坐标：原理图 0.01 inch，PCB mil（W1 仅记录，不做比较）。

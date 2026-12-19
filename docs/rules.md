@@ -16,7 +16,7 @@
 2. **ticket 不同** → 保留 `ticket` 更大的那一行。
 3. **ticket 相同** → 比较 DOCHEAD 的 `client`，保留**字典序更大**的那一行。
 
-`id` 的「归一化」细则**待核验**，不在本冻结区；当前实现的最小处理不代表已冻结口径。详见 `docs/pending-verification.md` 第 1 条。官方新旧两页表述不一致时以 V3 新页为准。
+`id` 的归一化细则见第 8 节（V4.1.128 同版取证后冻结，ADR-0004）。官方新旧两页表述不一致时以 V3 新页为准。
 
 ## 2. 判定与退出码表（已冻结）
 
@@ -45,9 +45,9 @@
 | footprint_lock | 位号→封装，封装名与立创编号统一 | 与锁定值一致 | 按 severity |
 | part_lock | 位号→型号/立创编号，供应商编号统一 | 与锁定值一致 | 按 severity |
 | param_range | 位号→参数，单位归一并显式定义容差 | 落于声明区间内 | 按 severity |
-| net_name_consistency | 网络名集合，按别名映射归一（VCC/VDD/3V3）；`ATTR(key=NET)` 是否等价全局网络名待核验 | 同一网络不出现多个别名 | 按 severity |
+| net_name_consistency | 网络名集合，按别名映射归一（VCC/VDD/3V3）；`NET` / `Name` / `Global Net Name` 分字段保留 | 同一网络不出现多个别名 | 按 severity |
 | pin_freeze | 位号 + 引脚编号 | 不得接入新网络 / 不得悬空 / 不得改方向（锁定即声明取哪一种） | 按 severity |
-| net_topology_lock | 网络→连通集合，按同名归并使用；全局网络名字段语义待核验 | 连通集合不变 | 按 severity |
+| net_topology_lock | 网络→连通集合，按同名归并使用；字段关系见第 9 节 | 连通集合不变 | 按 severity |
 | block_scope | 元件→所属分组 id | 元件不出所属分组 | 缺分组数据判 UNABLE |
 
 - 严重级别决定判定：`error → VIOLATED`，`warning → DRIFTED`；依据约束自身 severity，而非基线当时是否满足。
@@ -59,7 +59,7 @@
 - 判优前必须归并出「当前有效状态」，禁止对原始日志直接 diff。
 - **禁止原地读写**：解析前先复制工程目录到 `fixtures/` 再对副本离线解析，或确认编辑器未打开该工程；不得对编辑器正在使用的 `.eprj3` 原地读写。
 - 防误报三件事：网络名归一化、坐标归一化（原理图 0.01 inch / PCB mil）、数值单位归一（4.7k / 4700 / 4.7kΩ）。
-- id 归一化细则与 `ATTR(key=NET)` 语义属于待核验项，另存 `docs/pending-verification.md`，不得据以新增冻结规则。
+- id 归一化与网络字段关系已由 V4.1.128 同版输出冻结，见第 8/9 节；删除形态冲突见 `docs/pending-verification.md`。
 
 ## 5. 删除语义（已冻结，v2.2 / ADR-0003）
 
@@ -78,4 +78,25 @@
 
 ## 7. 待核验（非冻结，禁止驱动实现）
 
-见 `docs/pending-verification.md`：① id 归一化细则；② `ATTR(key=NET)` 是否等于全局网络名。取证渠道为 `easyeda-format-skill` 的 JSON Schema + `validate-source.js`；取证前不得写成断言。
+见 `docs/pending-verification.md`：当前仅剩“非 INSTANCE_ATTR 空串是否非法”一项。V4.1.128 同版校验器与真实工程均确认带 id 图元的空内层墓碑合法，与用户提出的“仅 INSTANCE_ATTR 接受空串”不一致，已记 ADR-0004，未确认前不得改判。
+
+## 8. id 归一化（已冻结，ADR-0004）
+
+- id 是不透明字符串；`normalize_id` 仅做首尾空白剥离。
+- 不折叠大小写、不改写十六进制、不按 16 位 hex 长度校验存量数据。
+- 分类按原文：以 `[` 开头为键式 id；类型名/含大写或下划线为固定单例 id；更长且以图元 id 为前缀为复合 id。
+- 固定单例 id 由写盘端写死，如 `META`、`CANVAS`、`BOARD`、`ACTIVE_LAYER`、`PREFERENCE`。
+
+## 9. 网络字段关系（已冻结，ADR-0004）
+
+- `ATTR(key=NET)` 是导线 / 总线组的网络名，`parentId` 指向 WIRE/BUS 组 id。
+- `Name` 是网络标签 / 网络端口 / 网络标志的网络名。
+- `Global Net Name` 是全局网络名，可设在端口 / 网络标志上；设计规则要求它与所连导线 `NET` 一致，但解析层不把三者等同。
+- `_NETLABEL_` 是悬浮网络标签。网络条目必须保留 `raw_names` 原文集合。
+
+## 10. 快照签名分层（W3-prep，已冻结）
+
+- 电气签名：元件、引脚→网络归属、网络名与 `raw_names`；漂移判定默认只订阅电气签名。
+- 几何签名：端点、`wire id`、`lineGroup id`；仅调试输出，不参与默认漂移判定。
+- `state_signature` 兼容字段等同电气签名；`electrical_signature` / `geometry_signature` 同时落盘。
+- 台账 `ledger.json` 的约束按各自 `locked_round` 记录，不依赖唯一全局基线；`rebaseline` 必须显式调用并记入台账；同 round 覆盖时向 stderr 告警。
